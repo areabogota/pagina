@@ -144,7 +144,7 @@ Los valores de Firebase que se usan en una aplicación web —por ejemplo `apiKe
 ### Datos esperados
 
 - **Pestaña `GRUPOS`:** una fila por grupo y día. El código reconoce columnas como `ID`, `NOMBRE`, `SECTOR`, `DIRECCIÓN`, `BARRIO`, `LOCALIDAD`, `VIRTUAL`, `LINK MAPS`, `DIA`, `HORA INICIO`, `HORA FIN`, `TIPO`, `INTERESES COMUNES` y `FORMATO`. Los encabezados se normalizan; mantenerlos consistentes es importante.
-- **Pestaña `Eventos`:** incluye información de eventos, por ejemplo fechas, horas, nombre, mensaje, flyer, dirección, contacto, grupo, estado e identificador de calendario. Los nombres de columnas deben corresponder al código de Apps Script.
+- **Pestaña `Eventos`:** incluye información de eventos, por ejemplo fechas, horas, nombre, mensaje, flyer, dirección, contacto, grupo, estado, identificador de calendario y la columna `Tipo` (N). Los nombres de columnas deben corresponder al código de Apps Script. Al crear un evento se selecciona su tipo y el administrador lo confirma o cambia al aprobarlo. Los eventos de grupo no pueden compartir fechas con otros eventos de grupo pendientes o activos; Buscador de servidores y Otros sí pueden coincidir. Los registros antiguos sin tipo se consideran eventos de grupo para detectar cruces.
 - **Pestaña `Carrusel` (opcional):** columnas `Nombre` e `Imagen`. Si contiene filas, puede reemplazar la lista local de `js/config.js`.
 - **Hoja de claves (Apps Script):** la pestaña `CLAVES` contiene pares de grupo y clave; la pestaña `ADMIN` contiene la clave administrativa en `A1`. No publicar ni añadir estas claves a Git.
 
@@ -159,6 +159,8 @@ Para el filtro de reuniones cercanas, agregar coordenadas precisas al enlace de 
 5. Copiar la URL de la implementación a `CONFIG.API_URL` en `js/config.js`.
 6. Al cambiar el código, crear una nueva versión de la implementación y comprobar que el sitio está llamando a esa versión.
 7. Configurar y comprobar el activador diario de archivo de eventos si se utiliza esa función.
+
+Para los tipos de eventos, comprobar primero el encabezado `Tipo` en `Eventos` y desplegar la nueva versión de Apps Script antes de publicar los cambios del sitio. El carrusel muestra todos los eventos activos vigentes, incluso cuando coinciden sus fechas.
 
 ### Publicación en GitHub Pages
 

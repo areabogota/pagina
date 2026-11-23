@@ -62,5 +62,6 @@ const GRUPOS = [
   { nombre: "Libertad - Mosquera", imagen: "https://res.cloudinary.com/dlspk9ipi/image/upload/v1792455253/Copilot_20261019_191306_bqr9a0.png" },
   { nombre: "Volver a Creer - Fusagasugá", imagen: "https://res.cloudinary.com/dlspk9ipi/image/upload/v1792459624/fusagasuga_axhqek.png" },
   { nombre: "Nueva Vida - Facatativá", imagen: "" },
+  { nombre: "Al Final del Camino", imagen: "" },
   { nombre: "Fortaleza y Esperanza - Tocancipá", imagen: "" },
 ];

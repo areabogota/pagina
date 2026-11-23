@@ -176,6 +176,7 @@
       const resultado = await llamar(clave, { modo: "listar" });
       if (version !== authVersion || solicitud !== solicitudEventos || !clave) return;
       if (!Array.isArray(resultado.eventos)) throw new Error("La lista de eventos no es válida.");
+      if (!Array.isArray(resultado.tiposEvento) || resultado.tiposEvento.length !== 3) throw new Error("Actualiza y despliega la nueva versión de Apps Script para aprobar eventos por tipo.");
       const fechas = evento => evento["fecha fin"] && evento["fecha fin"] !== evento["fecha inicio"] ? `${esc(evento["fecha inicio"])} al ${esc(evento["fecha fin"])}` : esc(evento["fecha inicio"]);
       const pendientes = resultado.eventos.filter(evento => !["activo", "archivado"].includes(norm(evento.estado)));
       list.innerHTML = `<div class="admin-wrap"><table class="admin-tabla">
@@ -186,7 +187,9 @@
             <td>${img ? `<img src="${img}" alt="Flyer" loading="lazy" referrerpolicy="no-referrer">` : "—"}</td>
             <td><strong>${esc(evento.nombre)}</strong><br>${esc(evento.grupo)}<br>${fechas(evento)}</td>
             <td>${esc(evento.mensaje)}<br><small>${ICO.pin} ${esc(evento.direccion)}<br>${ICO.tel} ${esc(evento.contacto)}</small></td>
-            <td class="admin-estado"><span class="chip pendiente">Pendiente</span><br><button type="button" class="btn" data-aprobar>Aprobar</button></td>
+            <td class="admin-estado"><span class="chip pendiente">Pendiente</span><br>
+              <label>Tipo de evento<select data-tipo required><option value="">Selecciona…</option>${["Evento de grupo", "Buscador de servidores", "Otros"].map(tipo => `<option value="${tipo}" ${norm(evento.tipo) === norm(tipo) ? "selected" : ""}>${tipo}</option>`).join("")}</select></label>
+              <button type="button" class="btn" data-aprobar>Aprobar</button></td>
           </tr>`;
         }).join("") || '<tr><td colspan="4">No hay eventos pendientes.</td></tr>'}</tbody></table></div><p class="msg err" role="alert" hidden></p>`;
     } catch (error) {
@@ -397,16 +400,24 @@
     const version = authVersion;
     const row = btn.closest("tr");
     const msg = list.querySelector(".msg");
+    const tipo = row.querySelector("[data-tipo]");
+    if (!tipo.value) {
+      mostrarError(msg, "Selecciona el tipo de evento antes de aprobar.");
+      tipo.focus();
+      return;
+    }
     btn.disabled = true;
+    tipo.disabled = true;
     mostrarError(msg, "");
     try {
-      await llamar(clave, { modo: "aprobar", fila: Number(row.dataset.fila) });
+      await llamar(clave, { modo: "aprobar", fila: Number(row.dataset.fila), tipo: tipo.value });
       if (version !== authVersion || !clave) return;
       row.querySelector(".admin-estado").innerHTML = '<span class="chip aprobado">Aprobado</span>';
       Object.keys(localStorage).filter(k => k.startsWith("na_sheet_")).forEach(k => localStorage.removeItem(k));
     } catch (error) {
       if (version === authVersion) mostrarError(msg, error.message || "No se pudo aprobar el evento. Intenta de nuevo.");
       btn.disabled = false;
+      tipo.disabled = false;
     }
   });
 })();

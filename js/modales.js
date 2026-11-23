@@ -210,6 +210,7 @@
     function formulario(ev) {
       const nuevo = !ev, v = ev || {};
       panel.innerHTML = titulo + `<p><strong>${nuevo ? "Agregar evento" : "Editar evento"}</strong></p><p>La fecha de inicio debe ser con al menos 15 días de anticipación${nuevo ? "" : " (solo si la cambias)"}.</p><form class="ed">` +
+        (nuevo ? '<label>Tipo de evento<select name="tipo" required><option value="">Selecciona…</option><option>Evento de grupo</option><option>Buscador de servidores</option><option>Otros</option></select></label><p>El administrador confirmará el tipo al aprobar el evento.</p>' : `<p>Tipo de evento: ${esc(v.tipo || "Evento de grupo")} (lo determina el administrador).</p>`) +
         `<label>Fecha inicio<input type="date" name="fecha inicio" ${nuevo ? `min="${min}"` : ""} value="${esc(aISO(v["fecha inicio"]))}" required></label>` +
         `<label data-hora>Hora inicio<input type="time" name="hora inicio" value="${esc(v["hora inicio"] || "")}"></label>` +
         `<label>Fecha fin<input type="date" name="fecha fin" value="${esc(aISO(v["fecha fin"]))}" required></label>` +
@@ -251,8 +252,11 @@
         btn.disabled = true;
         res.innerHTML = "<p>Guardando…</p>";
         try {
+          const capacidades = await llamar({ modo: "listar" });
+          if (!Array.isArray(capacidades.tiposEvento) || capacidades.tiposEvento.length !== 3) throw new Error("Actualiza y despliega la nueva versión de Apps Script para guardar eventos por tipo.");
           const datos = {};
           ["fecha inicio", "fecha fin", "nombre", "mensaje", "direccion", "contacto"].forEach(c => datos[c] = f.elements[c].value.trim());
+          if (nuevo) datos.tipo = f.elements.tipo.value;
           datos["hora inicio"] = mismo ? f.elements["hora inicio"].value : "";
           datos["hora fin"] = mismo ? f.elements["hora fin"].value : "";
           const file = f.elements.flyer.files[0];
@@ -266,7 +270,7 @@
           btn.disabled = false;
           if (e2.cruce) {
             const c = e2.cruce, fechas = c.fin && c.fin !== c.inicio ? `del ${c.inicio} al ${c.fin}` : `el ${c.inicio}`;
-            res.innerHTML = aviso("err", `No se puede guardar el evento: esas fechas ya están ocupadas. El grupo ${c.grupo} tiene el evento "${c.nombre}" ${fechas}. Elige otra fecha.`);
+            res.innerHTML = aviso("err", `No se puede guardar el evento de grupo: esas fechas coinciden con el evento "${c.nombre}" del grupo ${c.grupo} ${fechas}. Elige otra fecha.`);
             return;
           }
           console.error("[evento] error al guardar:", e2);

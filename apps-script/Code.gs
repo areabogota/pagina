@@ -169,6 +169,27 @@ function autorizar() {
 const CARPETA_FLYERS_ID = "15AXKrIPjVMjH4fHJDYkOiDA_6H3y_216";
 const aDMY_ = m => m[3] + "/" + m[2] + "/" + m[1];
 const ISO_ = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIPOS_EVENTO_ = ["Evento de grupo", "Buscador de servidores", "Otros"];
+const tipoEvento_ = tipo => TIPOS_EVENTO_.filter(t => norm_(t) === norm_(tipo))[0] || "";
+const esEventoGrupo_ = tipo => !tipoEvento_(tipo) || tipoEvento_(tipo) === "Evento de grupo";
+const eventoAIso_ = s => {
+  const m = String(s || "").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : "";
+};
+
+function cruceEventoGrupo_(filas, cols, fila, inicio, fin) {
+  const iG = cols.indexOf("grupo"), iN = cols.indexOf("nombre");
+  const iI = cols.indexOf("fecha inicio"), iF = cols.indexOf("fecha fin");
+  const iT = cols.indexOf("tipo"), iE = cols.indexOf("estado");
+  for (let i = 1; i < filas.length; i++) {
+    if (i + 1 === fila || norm_(filas[i][iE]) === "archivado" || !esEventoGrupo_(filas[i][iT])) continue;
+    const oi = eventoAIso_(filas[i][iI]), of = eventoAIso_(filas[i][iF]) || oi;
+    if (oi && inicio <= of && fin >= oi) {
+      return { grupo: filas[i][iG], nombre: filas[i][iN], inicio: filas[i][iI], fin: filas[i][iF] };
+    }
+  }
+  return null;
+}
 
 function archivarEventos() {
   const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName("Eventos");
@@ -357,10 +378,27 @@ function admin_(b) {
   const iE = cols.indexOf("estado");
   if (iE < 0) return { ok: false, error: 'falta la columna "Estado"' };
   if (b.modo === "aprobar") {
-    const fila = Number(b.fila);
-    if (!(fila >= 2 && fila <= sh.getLastRow())) return { ok: false, error: "evento no encontrado" };
-    sh.getRange(fila, iE + 1).setNumberFormat("@").setValue("Activo");
-    return { ok: true };
+    const iT = cols.indexOf("tipo"), tipo = tipoEvento_(b.tipo);
+    if (iT < 0) return { ok: false, error: 'falta la columna "Tipo" en la pestaña Eventos' };
+    if (!tipo) return { ok: false, error: "Selecciona un tipo de evento válido." };
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const fila = Number(b.fila), v = sh.getDataRange().getDisplayValues();
+      if (!Number.isInteger(fila) || fila < 2 || fila > v.length || !v[fila - 1].join("").trim()) return { ok: false, error: "evento no encontrado" };
+      const evento = v[fila - 1], estado = norm_(evento[iE]);
+      if (estado === "activo" || estado === "archivado") return { ok: false, error: "El evento ya no está pendiente. Actualiza la lista." };
+      const inicio = eventoAIso_(evento[cols.indexOf("fecha inicio")]);
+      const fin = eventoAIso_(evento[cols.indexOf("fecha fin")]) || inicio;
+      if (!inicio || fin < inicio) return { ok: false, error: "El evento tiene fechas inválidas." };
+      if (esEventoGrupo_(tipo)) {
+        const cruce = cruceEventoGrupo_(v, cols, fila, inicio, fin);
+        if (cruce) return { ok: false, error: `No se puede aprobar: el evento de grupo "${cruce.nombre}" (${cruce.grupo}) coincide con esas fechas.` };
+      }
+      sh.getRange(fila, iT + 1).setNumberFormat("@").setValue(tipo);
+      sh.getRange(fila, iE + 1).setNumberFormat("@").setValue("Activo");
+      return { ok: true };
+    } finally { lock.releaseLock(); }
   }
   const v = sh.getDataRange().getDisplayValues(), out = [];
   for (let i = 1; i < v.length; i++) {
@@ -371,7 +409,7 @@ function admin_(b) {
     cols.forEach((c, j) => o[c] = v[i][j]);
     out.push(o);
   }
-  return { ok: true, eventos: out };
+  return { ok: true, eventos: out, tiposEvento: TIPOS_EVENTO_ };
 }
 
 function programarArchivo() {
@@ -449,7 +487,7 @@ function evento_(b) {
     }
     return out;
   };
-  if (modo === "listar") return { ok: true, eventos: propias().filter(x => norm_(x.estado) !== "archivado") };
+  if (modo === "listar") return { ok: true, eventos: propias().filter(x => norm_(x.estado) !== "archivado"), tiposEvento: TIPOS_EVENTO_ };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -467,6 +505,9 @@ function evento_(b) {
     } else if (modo !== "crear") return { ok: false, error: "modo invalido" };
 
     const d = b.datos || {};
+    if (cols.indexOf("tipo") < 0) return { ok: false, error: 'falta la columna "Tipo" en la pestaña Eventos' };
+    const tipo = previo ? (tipoEvento_(previo.tipo) || "Evento de grupo") : tipoEvento_(d.tipo);
+    if (!tipo) return { ok: false, error: "Selecciona un tipo de evento válido." };
     const ini = String(d["fecha inicio"] || "").match(ISO_), fin = String(d["fecha fin"] || "").match(ISO_);
     if (!ini || !fin) return { ok: false, error: "datos incompletos" };
     for (const c of ["nombre", "mensaje", "direccion", "contacto"]) if (!String(d[c] || "").trim()) return { ok: false, error: "datos incompletos" };
@@ -482,17 +523,9 @@ function evento_(b) {
     if (cambiaIni && ini[0] < Utilities.formatDate(lim, "America/Bogota", "yyyy-MM-dd")) return { ok: false, error: "fecha" };
 
 
-    {
-      const iN = cols.indexOf("nombre"), iI = cols.indexOf("fecha inicio"), iF = cols.indexOf("fecha fin");
-      const todas = sh.getDataRange().getDisplayValues();
-      const aIso = s => { const m = String(s || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? m[3] + "-" + m[2] + "-" + m[1] : ""; };
-      for (let i = 1; i < todas.length; i++) {
-        if (i + 1 === fila) continue;
-        const oi = aIso(todas[i][iI]), of = aIso(todas[i][iF]) || oi;
-        if (oi && ini[0] <= of && fin[0] >= oi) {
-          return { ok: false, cruce: { grupo: todas[i][iG], nombre: todas[i][iN], inicio: todas[i][iI], fin: todas[i][iF] } };
-        }
-      }
+    if (esEventoGrupo_(tipo)) {
+      const cruce = cruceEventoGrupo_(sh.getDataRange().getDisplayValues(), cols, fila, ini[0], fin[0]);
+      if (cruce) return { ok: false, cruce: cruce };
     }
 
     let flyer = previo ? previo.flyer : "";
@@ -506,7 +539,7 @@ function evento_(b) {
     const val = {
       id: previo && previo.id ? previo.id : Utilities.getUuid(),
       "fecha inicio": aDMY_(ini), "hora inicio": hIni, "fecha fin": aDMY_(fin), "hora fin": hFin, nombre: d.nombre, mensaje: d.mensaje,
-      flyer: flyer, direccion: d.direccion, contacto: d.contacto, grupo: b.grupo, "calendario id": idCal, estado: estado
+      flyer: flyer, direccion: d.direccion, contacto: d.contacto, grupo: b.grupo, "calendario id": idCal, estado: estado, tipo: tipo
     };
     if (!fila) fila = sh.getLastRow() + 1;
     Object.keys(val).forEach(c => {

@@ -487,7 +487,7 @@ function evento_(b) {
     }
     return out;
   };
-  if (modo === "listar") return { ok: true, eventos: propias().filter(x => norm_(x.estado) !== "archivado"), tiposEvento: TIPOS_EVENTO_ };
+  if (modo === "listar") return { ok: true, eventos: propias().filter(x => norm_(x.estado) !== "archivado"), tiposEvento: TIPOS_EVENTO_, edicionTipoEvento: true };
 
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -506,7 +506,8 @@ function evento_(b) {
 
     const d = b.datos || {};
     if (cols.indexOf("tipo") < 0) return { ok: false, error: 'falta la columna "Tipo" en la pestaña Eventos' };
-    const tipo = previo ? (tipoEvento_(previo.tipo) || "Evento de grupo") : tipoEvento_(d.tipo);
+    const tipoAnterior = previo ? (tipoEvento_(previo.tipo) || "Evento de grupo") : "";
+    const tipo = previo && d.tipo === undefined ? tipoAnterior : tipoEvento_(d.tipo);
     if (!tipo) return { ok: false, error: "Selecciona un tipo de evento válido." };
     const ini = String(d["fecha inicio"] || "").match(ISO_), fin = String(d["fecha fin"] || "").match(ISO_);
     if (!ini || !fin) return { ok: false, error: "datos incompletos" };
@@ -534,8 +535,8 @@ function evento_(b) {
 
     const cs = sincronizarCalendario_(modo, previo, d, ini, fin, b.grupo, previo && previo["calendario id"], hIni, hFin);
     const idCal = cs.id;
-    // Al editar, un evento ya aprobado sigue aprobado; solo vuelve a Pendiente si se sube un flyer nuevo
-    const estado = modo === "editar" && previo && norm_(previo.estado) === "activo" && !d.flyer ? "Activo" : "Pendiente";
+    // Un flyer o tipo nuevo requiere aprobación.
+    const estado = modo === "editar" && previo && norm_(previo.estado) === "activo" && !d.flyer && tipo === tipoAnterior ? "Activo" : "Pendiente";
     const val = {
       id: previo && previo.id ? previo.id : Utilities.getUuid(),
       "fecha inicio": aDMY_(ini), "hora inicio": hIni, "fecha fin": aDMY_(fin), "hora fin": hFin, nombre: d.nombre, mensaje: d.mensaje,
@@ -546,7 +547,7 @@ function evento_(b) {
       const j = cols.indexOf(c);
       if (j >= 0) sh.getRange(fila, j + 1).setNumberFormat("@").setValue(clean_(val[c]));
     });
-    return { ok: true, calendario: !!idCal, errorCalendario: cs.error || "" };
+    return { ok: true, estado: estado, calendario: !!idCal, errorCalendario: cs.error || "" };
   } finally { lock.releaseLock(); }
 }
 

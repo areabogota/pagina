@@ -78,9 +78,92 @@ test("al editar se conserva el tipo aprobado y se vuelve a comprobar el cruce", 
     { ...evento("Otros", "12/02/2099"), grupo: "Grupo C" }
   ]);
   const datos = solicitud("Otros").datos;
+  delete datos.tipo;
   assert.equal(ctx.evento_({ grupo: "Grupo B", modo: "editar", fila: 3, datos }).cruce.nombre, "Existente");
   assert.equal(ctx.evento_({ grupo: "Grupo C", modo: "editar", fila: 4, datos }).ok, true);
   assert.equal(filas[3][13], "Otros");
+});
+
+test("al editar el tipo se verifica el cruce y se vuelve a pendiente", () => {
+  const { ctx, filas } = entorno([
+    evento("Evento de grupo"),
+    { ...evento("Otros", "12/02/2099"), grupo: "Grupo B" }
+  ]);
+  const datos = solicitud("Evento de grupo").datos;
+  delete datos.flyer;
+  assert.equal(ctx.evento_({ grupo: "Grupo B", modo: "editar", fila: 3, datos }).cruce.nombre, "Existente");
+  assert.equal(filas[2][13], "Otros");
+  datos.tipo = "Buscador de servidores";
+  const resultado = ctx.evento_({ grupo: "Grupo B", modo: "editar", fila: 3, datos });
+  assert.equal(resultado.ok, true);
+  assert.equal(resultado.estado, "Pendiente");
+  assert.equal(filas[2][10], "Pendiente");
+  assert.equal(filas[2][13], "Buscador de servidores");
+  assert.equal(ctx.admin_({ modo: "aprobar", fila: 3, tipo: "Buscador de servidores" }).ok, true);
+});
+
+test("al mantener el tipo en edición se conserva la aprobación y se rechazan tipos inválidos", () => {
+  const { ctx, filas } = entorno([{ ...evento("Otros"), grupo: "Grupo B" }]);
+  const datos = solicitud("Otros").datos;
+  delete datos.flyer;
+  assert.equal(ctx.evento_({ grupo: "Grupo B", modo: "editar", fila: 2, datos }).estado, "Activo");
+  datos.tipo = "invalido";
+  assert.equal(ctx.evento_({ grupo: "Grupo B", modo: "editar", fila: 2, datos }).ok, false);
+  assert.equal(filas[1][10], "Activo");
+  assert.equal(filas[1][13], "Otros");
+});
+
+test("el formulario de edición muestra y envía el tipo seleccionado", async () => {
+  const codigoModal = fs.readFileSync(path.join(__dirname, "..", "js", "modales.js"), "utf8")
+    .replace("function eventosPanel(panel, grupo, cred) {", "window.eventosPanel = function eventosPanel(panel, grupo, cred) {");
+  const buttons = { submit: {} };
+  const res = { innerHTML: "" };
+  const form = {
+    elements: {
+      tipo: { value: "Buscador de servidores" }, "fecha inicio": { value: "2099-02-10" }, "fecha fin": { value: "2099-02-10" },
+      "hora inicio": { value: "10:00" }, "hora fin": { value: "12:00" },
+      nombre: { value: "Evento" }, mensaje: { value: "Mensaje" }, direccion: { value: "Dirección" }, contacto: { value: "1234567" }, flyer: { files: [] }
+    },
+    querySelector: s => s === ".res" ? res : buttons.submit,
+    querySelectorAll: () => []
+  };
+  const fila = { dataset: { i: "0" } };
+  const panel = {
+    innerHTML: "", hidden: true,
+    querySelector(s) {
+      if (s === "form") return form;
+      if (s === "[data-del]") return null;
+      return buttons[s] || (buttons[s] = {});
+    },
+    querySelectorAll: s => s === ".fila" ? [fila] : []
+  };
+  let enviada;
+  const ctx = vm.createContext({
+    window: {}, document: {
+      createElement: () => ({ querySelector: () => ({ addEventListener() {} }) }),
+      addEventListener() {}
+    },
+    CONFIG: { API_URL: "api", TAB_REUNIONES: "GRUPOS" },
+    fetchSheet: async () => [],
+    fetch: async (url, opts) => {
+      const body = JSON.parse(opts.body);
+      if (body.modo === "listar") return { text: async () => JSON.stringify({ ok: true, tiposEvento: ["Evento de grupo", "Buscador de servidores", "Otros"], edicionTipoEvento: true, eventos: [{ ...evento("Otros"), fila: 2 }] }) };
+      enviada = body;
+      return { text: async () => JSON.stringify({ ok: true, estado: "Pendiente" }) };
+    },
+    norm: s => String(s || "").toLowerCase().trim(), esc: s => String(s || ""),
+    localStorage: {}, console
+  });
+  vm.runInContext(codigoModal, ctx);
+  ctx.window.eventosPanel(panel, "Grupo B", { token: "prueba" });
+  await buttons["[data-a=editar]"].onclick();
+  fila.onclick();
+  assert.match(panel.innerHTML, /<select name="tipo" required>/);
+  assert.match(panel.innerHTML, /<option selected>Otros<\/option>/);
+  await form.onsubmit({ preventDefault() {} });
+  assert.equal(enviada.modo, "editar");
+  assert.equal(enviada.datos.tipo, "Buscador de servidores");
+  assert.match(panel.innerHTML, /Pendiente de aprobación/);
 });
 
 test("aprobar exige tipo, verifica cruces de grupo y permite cambiar a un tipo especial", () => {
@@ -105,6 +188,7 @@ test("el servidor anuncia compatibilidad con los tipos en ambos listados", () =>
   const { ctx } = entorno();
   assert.equal(ctx.admin_({ modo: "listar" }).tiposEvento.length, 3);
   assert.equal(ctx.evento_({ grupo: "Grupo B", modo: "listar" }).tiposEvento.length, 3);
+  assert.equal(ctx.evento_({ grupo: "Grupo B", modo: "listar" }).edicionTipoEvento, true);
   assert.equal(ctx.evento_(solicitud("tipo inválido")).ok, false);
 });
 

@@ -14,6 +14,7 @@ function entorno(eventos = []) {
     getLastRow: () => filas.length,
     getDataRange: () => ({ getDisplayValues: () => filas.map(f => f.slice()) }),
     getRange(fila, columna, alto, ancho) {
+      
       return {
         getDisplayValues: () => filas.slice(fila - 1, fila - 1 + alto).map(f => f.slice(columna - 1, columna - 1 + ancho)),
         setNumberFormat() { return this; },

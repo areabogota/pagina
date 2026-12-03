@@ -53,6 +53,62 @@ function miniMapa(g) {
     <a href="${href}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(g.nombre)} en Google Maps"></a></div>`;
 }
 
+function videoEnlace(r) {
+  const columnaO = Object.keys(r)[14];
+  return String(r["video para llegar"] || (columnaO ? r[columnaO] : "") || "").trim();
+}
+
+function videoContenido(url, nombre) {
+  const href = safeUrl(url);
+  if (!href) return "";
+
+  let embed = url;
+  let esArchivo = false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const youtubeId = host === "youtu.be"
+      ? parsed.pathname.slice(1).split("/")[0]
+      : ["youtube.com", "m.youtube.com", "youtube-nocookie.com"].includes(host)
+        ? parsed.searchParams.get("v") || parsed.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]+)/)?.[1]
+        : "";
+    if (youtubeId && /^[\w-]{11}$/.test(youtubeId)) {
+      embed = `https://www.youtube-nocookie.com/embed/${youtubeId}`;
+    } else if (host === "drive.google.com") {
+      const driveId = parsed.pathname.match(/\/file\/d\/([\w-]+)/)?.[1] || parsed.searchParams.get("id");
+      if (driveId) embed = `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`;
+    } else if (host === "vimeo.com") {
+      const vimeoId = parsed.pathname.match(/^\/(\d+)/)?.[1];
+      if (vimeoId) embed = `https://player.vimeo.com/video/${vimeoId}`;
+    }
+    esArchivo = /\.(?:mp4|webm|ogg)$/i.test(parsed.pathname);
+  } catch {
+    return "";
+  }
+
+  const media = esArchivo
+    ? `<video controls playsinline preload="metadata" src="${href}">Tu navegador no puede reproducir este video.</video>`
+    : `<iframe src="${safeUrl(embed)}" title="Video para llegar a ${esc(nombre)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  return `${media}<a href="${href}" target="_blank" rel="noopener noreferrer">Abrir video</a>`;
+}
+
+function videoGrupo(g) {
+  const href = safeUrl(g.video);
+  if (!href) return "";
+  return `<section class="video-llegar">
+    <button class="video-llegar-toggle" type="button" aria-expanded="false" data-video-url="${href}" data-video-title="${esc(g.nombre)}">Video para llegar</button>
+    <div class="video-llegar-player" hidden></div>
+  </section>`;
+}
+
+function toggleVideo(button) {
+  const player = button.parentElement.querySelector(".video-llegar-player");
+  const abierto = button.getAttribute("aria-expanded") === "true";
+  player.innerHTML = abierto ? "" : videoContenido(button.dataset.videoUrl, button.dataset.videoTitle);
+  player.hidden = abierto;
+  button.setAttribute("aria-expanded", String(!abierto));
+}
+
 const ABREV = { lunes: "Lun", martes: "Mar", miercoles: "Mié", jueves: "Jue", viernes: "Vie", sabado: "Sáb", domingo: "Dom", festivos: "Fest." };
 const diaCorto = d => ABREV[norm(d)] || String(d || "");
 
@@ -76,6 +132,7 @@ function cardGrupo(g) {
       </div>
       ${miniMapa(g)}
     </div>
+    ${videoGrupo(g)}
     <table class="horarios">
       <thead><tr><th>Día</th><th>Horario</th><th>Tipo</th><th>Formato</th><th>Intereses comunes</th></tr></thead>
       <tbody>${filas}</tbody>
@@ -89,8 +146,13 @@ let ubicacionActiva = false;
 
 // Tocar la card de un grupo con link virtual abre el link (sin interferir con otros enlaces o texto seleccionado)
 document.addEventListener("click", e => {
+  const toggle = e.target.closest(".video-llegar-toggle");
+  if (toggle) {
+    toggleVideo(toggle);
+    return;
+  }
   const card = e.target.closest(".card.clicable");
-  if (!card || e.target.closest("a, iframe") || String(getSelection())) return;
+  if (!card || e.target.closest("a, iframe, button") || String(getSelection())) return;
   window.open(card.dataset.href, "_blank", "noopener");
 });
 
@@ -229,8 +291,9 @@ function iniciarBusquedaCercana() {
       if (!grupos.has(key)) grupos.set(key, {
         nombre: r.nombre, sector: String(r.sector || "").trim() || "Otros", direccion: r.direccion, barrio: r.barrio,
         localidad: r.localidad, virtual: esSi(r.virtual),         maps: r["link maps"],
-                intereses: r["intereses comunes"], horarios: []
-              });
+        intereses: r["intereses comunes"], video: "", horarios: []
+      });
+      if (!grupos.get(key).video) grupos.get(key).video = videoEnlace(r);
       grupos.get(key).horarios.push({
         dia: r.dia, hora: horario(r), inicio: horaHumana(r["hora inicio"]),
         horaInicio: r["hora inicio"], horaFin: r["hora fin"],

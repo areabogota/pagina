@@ -1279,6 +1279,41 @@ footer {
   color: #333;
   overflow-wrap: anywhere;
 }
+.video-llegar {
+  margin: 0.8rem 0;
+}
+.video-llegar-toggle {
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--blue-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.video-llegar-toggle:hover,
+.video-llegar-toggle:focus-visible {
+  background: var(--sand);
+}
+.video-llegar-player {
+  margin-top: 0.55rem;
+}
+.video-llegar iframe,
+.video-llegar video {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 10px;
+  background: #000;
+}
+.video-llegar a {
+  display: inline-block;
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+}
 .horarios td:last-child {
   font-style: italic;
   color: #555;
@@ -1642,6 +1677,10 @@ html[data-tema="dark"] .horarios td:last-child,
 html[data-tema="dark"] .grupo-info .direccion,
 html[data-tema="dark"] .user-dropdown .user-name {
   color: #c9cde0;
+}
+html[data-tema="dark"] .video-llegar-toggle {
+  color: #c9cde0;
+  border-color: var(--accent);
 }
 html[data-tema="dark"] input,
 html[data-tema="dark"] textarea,

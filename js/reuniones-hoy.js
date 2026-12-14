@@ -14,7 +14,7 @@
     const abiertas = [], proxHora = [];
     let quedan = 0;
     (filas || []).forEach(r => {
-      if (!r.nombre || norm(r.nombre).includes("grupo movil") || norm(r.dia) !== dia) return;
+      if (!r.nombre || !ReunionesTiempo.estaActiva(r) || norm(r.nombre).includes("grupo movil") || norm(r.dia) !== dia) return;
       const ini = ReunionesTiempo.minutos(r["hora inicio"]);
       if (ini === null) return;
       if (ReunionesTiempo.estaEnCurso(r.dia, r["hora inicio"], r["hora fin"], ahora)) abiertas.push(r);

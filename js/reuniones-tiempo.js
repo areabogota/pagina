@@ -3,6 +3,11 @@ window.ReunionesTiempo = (() => {
   const DIAS = ["domingo", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado"];
   const normalizar = valor => String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
+  function estaActiva(fila) {
+    const estado = fila.status ?? fila.estado ?? Object.values(fila)[15];
+    return normalizar(estado) === "activo";
+  }
+
   function minutos(valor) {
     const texto = String(valor || "").trim();
     if (!texto) return null;
@@ -41,5 +46,5 @@ window.ReunionesTiempo = (() => {
     return `${horas % 12 || 12}:${String(total % 60).padStart(2, "0")} ${sufijo}`;
   }
 
-  return { minutos, estaEnCurso, horaHumana };
+  return { estaActiva, minutos, estaEnCurso, horaHumana };
 })();

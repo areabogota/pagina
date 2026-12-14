@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 
+const codigoTiempo = fs.readFileSync(path.join(__dirname, "..", "js", "reuniones-tiempo.js"), "utf8");
 const codigo = fs.readFileSync(path.join(__dirname, "..", "js", "reuniones.js"), "utf8")
   .split("\nlet todos = [];")[0];
 
@@ -15,6 +16,8 @@ function helpers() {
     safeUrl: u => /^https?:\/\//i.test(String(u || "").trim()) ? String(u).trim().replace(/&/g, "&amp;").replace(/"/g, "&quot;") : "",
     ICO: { link: "", pin: "" }
   });
+  ctx.window = ctx;
+  vm.runInContext(codigoTiempo, ctx);
   vm.runInContext(codigo, ctx);
   return ctx;
 }
@@ -62,4 +65,37 @@ test("los enlaces directos usan controles de reproducción al abrir el video", (
 
   assert.match(html, /<video controls playsinline/);
   assert.match(html, /recorrido\.mp4\?token=abc/);
+});
+
+test("solo conserva filas con STATUS ACTIVO en la columna P", () => {
+  const ctx = helpers();
+  const fila = (nombre, status) => ({
+    id: "grupo-1",
+    nombre,
+    sector: "",
+    direccion: "",
+    barrio: "",
+    localidad: "",
+    virtual: "",
+    "link maps": "",
+    dia: "",
+    "hora inicio": "",
+    "hora fin": "",
+    tipo: "",
+    "intereses comunes": "",
+    formato: "",
+    instrucciones: "",
+    status
+  });
+
+  const rows = [
+    fila("Grupo mixto", "ACTIVO"),
+    fila("Grupo mixto", "INACTIVO"),
+    fila("Grupo inactivo", "INACTIVO")
+  ];
+
+  assert.deepEqual(
+    Array.from(ctx.filasActivas(rows), r => r.nombre),
+    ["Grupo mixto"]
+  );
 });

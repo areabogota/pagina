@@ -1,4 +1,4 @@
-// Pestaña "GRUPOS": ID, NOMBRE, SECTOR, DIRECCIÓN, BARRIO, LOCALIDAD, VIRTUAL, LINK MAPS, DIA, HORA INICIO, HORA FIN, TIPO, INTERESES COMUNES, FORMATO
+// Pestaña "GRUPOS": ID, NOMBRE, SECTOR, DIRECCIÓN, BARRIO, LOCALIDAD, VIRTUAL, LINK MAPS, DIA, HORA INICIO, HORA FIN, TIPO, INTERESES COMUNES, FORMATO, INSTRUCCIONES (O), STATUS (P)
 // Una fila por grupo y día. Las filas con el mismo ID (o nombre) se unen en una sola card con varios horarios.
 const DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo", "festivos"];
 const diaIdx = d => { const i = DIAS.indexOf(norm(d)); return i < 0 ? 99 : i; };
@@ -56,6 +56,10 @@ function miniMapa(g) {
 function videoEnlace(r) {
   const columnaO = Object.keys(r)[14];
   return String(r["video para llegar"] || (columnaO ? r[columnaO] : "") || "").trim();
+}
+
+function filasActivas(rows) {
+  return rows.filter(r => r.nombre && ReunionesTiempo.estaActiva(r));
 }
 
 function videoContenido(url, nombre) {
@@ -286,7 +290,7 @@ function iniciarBusquedaCercana() {
   try {
     const rows = await fetchSheet(CONFIG.TAB_REUNIONES);
     const grupos = new Map();
-    rows.filter(r => r.nombre).forEach(r => {
+    filasActivas(rows).forEach(r => {
       const key = r.id ? "id:" + r.id : "n:" + norm(r.nombre);
       if (!grupos.has(key)) grupos.set(key, {
         nombre: r.nombre, sector: String(r.sector || "").trim() || "Otros", direccion: r.direccion, barrio: r.barrio,

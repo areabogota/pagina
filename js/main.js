@@ -71,9 +71,8 @@ catch (error) { console.warn("No se pudo limpiar una credencial antigua del nave
 // Solo permite enlaces http(s)
 const safeUrl = u => /^https?:\/\//i.test(String(u || "").trim()) ? esc(String(u).trim()) : "";
 
-// Lee una pestaña de Google Sheets (la hoja debe estar compartida como "cualquiera con el enlace puede ver")
-// Caché local con "stale-while-revalidate": si hay copia guardada se usa al instante y,
-// si ya venció (CACHE_MIN), se actualiza en segundo plano para la próxima visita.
+// Lee una pestaña de Google Sheets (la hoja debe estar compartida como "cualquiera con el enlace puede ver").
+// Las demás pestañas usan caché local stale-while-revalidate; GRUPOS siempre se consulta directamente.
 const CACHE_MIN = 5;
 let pendientes = 0;
 
@@ -115,7 +114,25 @@ async function conCache(key, carga, silencioso, alActualizar) {
   finally { if (!silencioso) { pendientes--; revisarLoader(); } }
 }
 
-const fetchSheet = (tab, silencioso, alActualizar) => conCache(`na_sheet_${CONFIG.SHEET_ID}_${tab}`, () => leerHoja(tab), silencioso, alActualizar);
+const fetchSheet = (tab, silencioso, alActualizar) => {
+  const key = `na_sheet_${CONFIG.SHEET_ID}_${tab}`;
+  if (tab !== CONFIG.TAB_REUNIONES) return conCache(key, () => leerHoja(tab), silencioso, alActualizar);
+
+  try { localStorage.removeItem(key); }
+  catch (error) { console.warn("No se pudo borrar el caché previo de reuniones.", error); }
+
+  const cargar = async () => {
+    try { return await leerHoja(tab, { cache: "no-store" }); }
+    catch (error) { return await leerHoja(tab, { cache: "no-store" }); }
+  };
+  if (!silencioso) pendientes++;
+  return cargar().finally(() => {
+    if (!silencioso) {
+      pendientes--;
+      revisarLoader();
+    }
+  });
+};
 
 // Lista de grupos (solo nombres) del Apps Script
 const fetchGrupos = silencioso => conCache("na_grupos", async () => {
@@ -124,15 +141,14 @@ const fetchGrupos = silencioso => conCache("na_grupos", async () => {
   return j.grupos;
 }, silencioso);
 
-// Precarga en segundo plano en todas las páginas para que Reuniones y Ajustes abran al instante
+// Precarga eventos y nombres de grupos; GRUPOS se consulta bajo demanda sin caché.
 window.addEventListener("load", () => setTimeout(() => {
-  fetchSheet(CONFIG.TAB_REUNIONES, true).catch(() => {});
   fetchSheet(CONFIG.TAB_EVENTOS, true).catch(() => {}); // eventos disponibles en todas las páginas
   if (CONFIG.API_URL) fetchGrupos(true).catch(() => {});
 }, 300));
-async function leerHoja(tab) {
+async function leerHoja(tab, opcionesFetch) {
   const url = `https://docs.google.com/spreadsheets/d/${CONFIG.SHEET_ID}/gviz/tq?tqx=out:json&headers=1&sheet=${encodeURIComponent(tab)}`;
-  const res = await fetch(url);
+  const res = await fetch(url, opcionesFetch);
   if (!res.ok) throw new Error("No se pudo leer la hoja");
   const text = await res.text();
   const json = JSON.parse(text.substring(text.indexOf("{"), text.lastIndexOf("}") + 1));

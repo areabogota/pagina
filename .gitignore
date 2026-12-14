@@ -8,6 +8,7 @@ venv/
 .env
 .env.*
 !.env.example
+apps-script/Code.gs
 
 # Dependencies and local tooling
 node_modules/

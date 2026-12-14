@@ -145,7 +145,7 @@
     const titulo = `<h3>${esc(grupo)}</h3>`;
     const aviso = (t, x) => `<p class="msg ${t}">${esc(x)}</p>`;
     const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const minD = new Date(); minD.setDate(minD.getDate() + 15);
+    const minD = new Date(); minD.setDate(minD.getDate() + 7);
     const min = iso(minD);
     const aISO = s => { const m = String(s || "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ""; };
     // Dirección del grupo (columna DIRECCIÓN de GRUPOS); se prellena en eventos nuevos y el usuario puede cambiarla
@@ -211,7 +211,7 @@
       const nuevo = !ev, v = ev || {};
       const tipos = ["Evento de grupo", "Buscador de servidores", "Otros"];
       const tipoActual = nuevo ? "" : (v.tipo || "Evento de grupo");
-      panel.innerHTML = titulo + `<p><strong>${nuevo ? "Agregar evento" : "Editar evento"}</strong></p><p>La fecha de inicio debe ser con al menos 15 días de anticipación${nuevo ? "" : " (solo si la cambias)"}.</p><form class="ed">` +
+      panel.innerHTML = titulo + `<p><strong>${nuevo ? "Agregar evento" : "Editar evento"}</strong></p><p>La fecha de inicio debe ser con al menos 7 días de anticipación${nuevo ? "" : " (solo si la cambias)"}.</p><form class="ed">` +
         `<label>Tipo de evento<select name="tipo" required><option value="">Selecciona…</option>${tipos.map(tipo => `<option ${norm(tipo) === norm(tipoActual) ? "selected" : ""}>${tipo}</option>`).join("")}</select></label>` +
         `<p>${nuevo ? "El administrador confirmará el tipo al aprobar el evento." : "Si cambias el tipo, el evento volverá a estar pendiente de aprobación."}</p>` +
         `<label>Fecha inicio<input type="date" name="fecha inicio" ${nuevo ? `min="${min}"` : ""} value="${esc(aISO(v["fecha inicio"]))}" required></label>` +
@@ -229,13 +229,17 @@
       const err = t => { res.innerHTML = aviso("err", t); };
       // Las horas solo se piden si el evento inicia y termina el mismo día
       const mismoDia = () => !!f.elements["fecha inicio"].value && f.elements["fecha inicio"].value === f.elements["fecha fin"].value;
-      const actualizarHoras = () => {
+      const actualizarFechasYHoras = () => {
+        const fechaInicio = f.elements["fecha inicio"].value;
+        const fechaFin = f.elements["fecha fin"];
+        fechaFin.min = fechaInicio || (nuevo ? min : "");
+        if (fechaInicio && fechaFin.value && fechaFin.value < fechaInicio) fechaFin.value = fechaInicio;
         const s = mismoDia();
         f.querySelectorAll("[data-hora]").forEach(l => { l.style.display = s ? "" : "none"; l.querySelector("input").required = s; });
       };
-      f.elements["fecha inicio"].onchange = actualizarHoras;
-      f.elements["fecha fin"].onchange = actualizarHoras;
-      actualizarHoras();
+      f.elements["fecha inicio"].onchange = actualizarFechasYHoras;
+      f.elements["fecha fin"].onchange = actualizarFechasYHoras;
+      actualizarFechasYHoras();
       panel.querySelector("[data-v]").onclick = () => nuevo ? inicio() : lista();
       const del = panel.querySelector("[data-del]");
       if (del) del.onclick = async () => {
@@ -247,7 +251,7 @@
       f.onsubmit = async e => {
         e.preventDefault();
         const ini = f.elements["fecha inicio"].value, fin = f.elements["fecha fin"].value;
-        if ((nuevo || ini !== aISO(v["fecha inicio"])) && ini < min) return err("El evento debe empezar con al menos 15 días de anticipación.");
+        if ((nuevo || ini !== aISO(v["fecha inicio"])) && ini < min) return err("El evento debe empezar con al menos 7 días de anticipación.");
         if (fin < ini) return err("La fecha fin no puede ser anterior a la fecha inicio.");
         const mismo = mismoDia();
         if (mismo && f.elements["hora fin"].value <= f.elements["hora inicio"].value) return err("La hora fin debe ser posterior a la hora inicio.");
@@ -278,7 +282,7 @@
             return;
           }
           console.error("[evento] error al guardar:", e2);
-          err(e2.message === "fecha" ? "El evento debe empezar con al menos 15 días de anticipación." : "No se pudo guardar: " + e2.message);
+          err(e2.message === "fecha" ? "El evento debe empezar con al menos 7 días de anticipación." : "No se pudo guardar: " + e2.message);
         }
       };
     }

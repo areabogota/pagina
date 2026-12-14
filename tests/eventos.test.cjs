@@ -50,6 +50,15 @@ function solicitud(tipo, inicio = "2099-02-10", fin = inicio) {
   };
 }
 
+test("eventos exigen 7 días y limitan la fecha fin desde la fecha inicio", () => {
+  const codigoModal = fs.readFileSync(path.join(__dirname, "..", "js", "modales.js"), "utf8");
+  const codigoServidor = fs.readFileSync(path.join(__dirname, "..", "apps-script", "Code.gs"), "utf8");
+  assert.match(codigoModal, /minD\.setDate\(minD\.getDate\(\) \+ 7\)/);
+  assert.match(codigoModal, /fechaFin\.min = fechaInicio/);
+  assert.match(codigoModal, /7 días de anticipación/);
+  assert.match(codigoServidor, /lim\.setDate\(lim\.getDate\(\) \+ 7\)/);
+});
+
 test("los tipos especiales pueden coincidir con un grupo y se guardan en Tipo", () => {
   for (const tipo of ["Buscador de servidores", "Otros"]) {
     const { ctx, filas } = entorno([evento("Evento de grupo")]);

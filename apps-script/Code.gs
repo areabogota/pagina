@@ -518,8 +518,8 @@ function evento_(b) {
     const mismoDia = ini[0] === fin[0];
     const hIni = mismoDia ? String(d["hora inicio"] || "") : "", hFin = mismoDia ? String(d["hora fin"] || "") : "";
     if (mismoDia && (!/^\d{2}:\d{2}$/.test(hIni) || !/^\d{2}:\d{2}$/.test(hFin) || hFin <= hIni)) return { ok: false, error: "horas invalidas" };
-    // Mínimo 15 días de anticipación (hora de Bogotá); al editar solo si cambia la fecha de inicio
-    const lim = new Date(); lim.setDate(lim.getDate() + 15);
+    // Mínimo 7 días de anticipación (hora de Bogotá); al editar solo si cambia la fecha de inicio
+    const lim = new Date(); lim.setDate(lim.getDate() + 7);
     const cambiaIni = !previo || previo["fecha inicio"] !== aDMY_(ini);
     if (cambiaIni && ini[0] < Utilities.formatDate(lim, "America/Bogota", "yyyy-MM-dd")) return { ok: false, error: "fecha" };
 
